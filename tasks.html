@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8">
+  <title>מעקב משימות יומי</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      direction: rtl;
+      text-align: center;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+    h1 { color: #333; }
+    .screen { display: none; }
+    .active { display: block; }
+    .card {
+      background: white;
+      border-radius: 15px;
+      padding: 15px;
+      margin: 10px auto;
+      width: 90%;
+      max-width: 800px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    button {
+      padding: 6px 12px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+      background: #4caf50;
+      color: white;
+      cursor: pointer;
+    }
+    button:disabled { background: gray; cursor: not-allowed; }
+    .reset { background: #e74c3c; }
+    .back { background: #2980b9; }
+    .clap {
+      display: none;
+      font-size: 30px;
+      margin-top: 10px;
+      animation: clap 1s infinite;
+      color: #e67e22;
+    }
+    @keyframes clap {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.4); }
+      100% { transform: scale(1); }
+    }
+    table { width: 100%; border-collapse: collapse; margin: 10px auto; }
+    th, td { border: 1px solid #ccc; padding: 6px; }
+    th { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <h1>מעקב משימות יומי</h1>
+
+  <!-- מסך ראשי -->
+  <div id="mainScreen" class="screen active">
+    <div class="card">
+      <h2>טבלת ניקוד מצטבר</h2>
+      <table>
+        <thead><tr><th>שם</th><th>נקודות</th><th>פרס</th></tr></thead>
+        <tbody id="scoreTable"></tbody>
+      </table>
+      <button id="resetAll">איפוס מצטבר (להורה)</button>
+    </div>
+
+    <div class="card">
+      <h2>טבלת פרסים</h2>
+      <table>
+        <thead><tr><th>סף נקודות</th><th>פרס</th></tr></thead>
+        <tbody>
+          <tr><td>500</td><td>🏆 פינוק</td></tr>
+          <tr><td>1000</td><td>🎁 מתנה</td></tr>
+          <tr><td>2000</td><td>🌟 יום חופשי עם אחד ההורים</td></tr>
+          <tr><td>5000</td><td>💎 בחירת מתנה עד 500 ₪</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>שווי משימות</h2>
+      <table>
+        <thead><tr><th>משימה</th><th>נקודות</th></tr></thead>
+        <tbody id="taskValues"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>בחר משתתף</h2>
+      <div id="participants"></div>
+    </div>
+  </div>
+
+  <!-- מסך משימות אישי -->
+  <div id="childScreen" class="screen">
+    <div class="card">
+      <h2 id="childName"></h2>
+      <div id="childTasks"></div>
+      <div id="childScore" class="score"></div>
+      <div class="clap" id="childClap">👏 כל הכבוד! 👏</div>
+      <button class="reset" id="dailyReset">איפוס יומי</button>
+      <button class="back" id="backToMain">חזרה</button>
+      <div style="margin-top:10px;">
+        <button id="plus5">➕ 5 נקודות</button>
+        <button id="minus5">➖ 5 נקודות</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ניקוד משימות
+    const taskPoints = {
+      "הלכות כיבוד הורים": 10,
+      "כניסה לחדר עד השעה 8": 10,
+      "ויטמין C,D וברזל": 2,
+      "שיעורים": 8,
+      "מקלחת": 5,
+      "סידור החדר": 5,
+      "קריאת סיפור": 20,
+      "כתיבה": 20
+      // ברירת מחדל לשאר = 4
+    };
+
+    // פרסים
+    const rewards = [
+      {points: 2000, prize: "💎"},
+      {points: 1000, prize: "🌟"},
+      {points: 500, prize: "🎁"},
+      {points: 250, prize: "🏆"}
+    ];
+
+    // משימות לכל הילדים (אותו סט בסיסי)
+    const baseTasks = [
+      "סידור החדר","מערכת","שיעורים","מקלחת","פינוי מדיח","חלוקת כביסה","טיאטוא בית",
+      "תליית כביסה","שמירה על ינון","ויתור לאחים","שטיפת בית",
+      "כניסה לחדר עד השעה 8","כיבוד הורים",
+      "קריאת סיפור","כתיבה"
+    ];
+
+    const childrenTasks = {
+      "מעיין": [...baseTasks, "ויטמין C,D וברזל"],
+      "מוריה": [...baseTasks, "ויטמין C,D וברזל"],
+      "ישראל": [...baseTasks, "ויטמין C,D וברזל","משימת וינגורט - 5 דקות"],
+      "יוסף חיים": [...baseTasks, "ויטמין C,D וברזל"],
+      "ינון": [...baseTasks,, "ויטמין C,D וברזל"],
+      "אבא": ["הליכה 20 דקות","תרגול ראיה 10 דקות","לימוד מצוות - 10 דקות","אימון יומי 20 דקות","סיום שיעורים עם הילדים","זמן לאשתי האהובה"]
+    };
+
+    const goal = 50;
+    let parentPassword = localStorage.getItem("parentPassword") || "1234";
+
+    const mainScreen = document.getElementById("mainScreen");
+    const childScreen = document.getElementById("childScreen");
+    const participantsDiv = document.getElementById("participants");
+    const scoreTable = document.getElementById("scoreTable");
+    const taskValues = document.getElementById("taskValues");
+
+    const childNameEl = document.getElementById("childName");
+    const childTasksDiv = document.getElementById("childTasks");
+    const childScoreEl = document.getElementById("childScore");
+    const childClap = document.getElementById("childClap");
+
+    let currentChild = null;
+
+    function getTaskPoints(task){ return taskPoints[task] || 4; }
+
+    function getReward(score){
+      for(let r of rewards){
+        if(score >= r.points) return r.prize;
+      }
+      return "";
+    }
+
+    function fillTaskValues(){
+      taskValues.innerHTML = "";
+      let used = {};
+      Object.values(childrenTasks).flat().forEach(task=>{
+        if(!used[task]){
+          let pts = getTaskPoints(task);
+          taskValues.innerHTML += `<tr><td>${task}</td><td>${pts}</td></tr>`;
+          used[task] = true;
+        }
+      });
+    }
+
+    function updateScoreTable(){
+      scoreTable.innerHTML = "";
+      Object.keys(childrenTasks).forEach(child=>{
+        let score = parseInt(localStorage.getItem("score_" + child) || 0);
+        let reward = getReward(score);
+        scoreTable.innerHTML += `<tr><td>${child}</td><td>${score}</td><td>${reward}</td></tr>`;
+      });
+    }
+
+    function buildParticipants(){
+      participantsDiv.innerHTML = "";
+      Object.keys(childrenTasks).forEach(child=>{
+        let btn = document.createElement("button");
+        btn.textContent = child;
+        btn.addEventListener("click", ()=>openChildScreen(child));
+        participantsDiv.appendChild(btn);
+      });
+    }
+
+    function openChildScreen(child){
+      currentChild = child;
+      mainScreen.classList.remove("active");
+      childScreen.classList.add("active");
+      childNameEl.textContent = child;
+      childTasksDiv.innerHTML = "";
+      let score = parseInt(localStorage.getItem("score_" + child) || 0);
+      childScoreEl.textContent = "ניקוד: " + score;
+      childClap.style.display = score >= goal ? "block" : "none";
+
+      childrenTasks[child].forEach((task,i)=>{
+        let div = document.createElement("div");
+        let pts = getTaskPoints(task);
+        div.innerHTML = `<span>${task} (${pts} נק')</span><button id="btn_${i}">בוצע</button>`;
+        childTasksDiv.appendChild(div);
+        let btn = div.querySelector("button");
+        btn.addEventListener("click", ()=>{
+          score += pts;
+          localStorage.setItem("score_" + child, score);
+          childScoreEl.textContent = "ניקוד: " + score;
+          if(score >= goal) childClap.style.display = "block";
+          btn.disabled = true;
+          updateScoreTable();
+        });
+      });
+
+      document.getElementById("plus5").onclick = ()=>{
+        score += 5;
+        localStorage.setItem("score_" + child, score);
+        childScoreEl.textContent = "ניקוד: " + score;
+        updateScoreTable();
+      };
+
+      document.getElementById("minus5").onclick = ()=>{
+        score -= 5;
+        if(score < 0) score = 0;
+        localStorage.setItem("score_" + child, score);
+        childScoreEl.textContent = "ניקוד: " + score;
+        updateScoreTable();
+      };
+    }
+
+    document.getElementById("backToMain").addEventListener("click", ()=>{
+      childScreen.classList.remove("active");
+      mainScreen.classList.add("active");
+      updateScoreTable();
+    });
+
+    document.getElementById("dailyReset").addEventListener("click", ()=>{
+      Array.from(childTasksDiv.querySelectorAll("button")).forEach(btn=>btn.disabled=false);
+      childClap.style.display="none";
+    });
+
+    document.getElementById("resetAll").addEventListener("click", ()=>{
+      const pass = prompt("הכנס סיסמה:");
+      if(pass === parentPassword){
+        Object.keys(childrenTasks).forEach(child=>{
+          localStorage.setItem("score_" + child, 0);
+        });
+        updateScoreTable();
+        alert("בוצע איפוס מצטבר ✅");
+      } else {
+        alert("סיסמה שגויה ❌");
+      }
+    });
+
+    buildParticipants();
+    updateScoreTable();
+    fillTaskValues();
+  </script>
+</body>
+</html>
